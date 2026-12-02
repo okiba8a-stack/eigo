@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="英語">
+<meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15171b" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css?v=2026-12-02_1223">
+<title>英語学習</title>
+</head>
+<body>
+<div id="offline" class="banner" hidden></div>
+<div id="setup" class="setup"><div class="setup-box"><div class="spin" id="setup-spin"></div><div id="setup-text">準備しています…</div></div></div>
+
+<main>
+  <!-- 今日 -->
+  <section id="tab-today" class="tab">
+    <header class="top">
+      <div>
+        <div class="muted small" id="today-date"></div>
+        <h1 id="phase-name">—</h1>
+      </div>
+      <div class="countdown" id="countdown"></div>
+    </header>
+
+    <div id="today-home">
+      <div class="card">
+        <div class="row-between">
+          <h2>今日の1時間</h2>
+          <span class="small muted" id="today-minutes"></span>
+        </div>
+        <div class="progress big-progress"><div id="today-bar"></div></div>
+        <div id="task-list"></div>
+      </div>
+      <div class="card" id="weak-card" hidden>
+        <h2>弱い Part</h2>
+        <div id="weak-list"></div>
+      </div>
+      <div class="card">
+        <h2>ほかの勉強を記録</h2>
+        <form id="study-form" class="row-form">
+          <select name="kind">
+            <option>リスニング</option><option>Part 5・6</option><option>Part 7</option>
+            <option>模試</option><option>英会話</option><option>その他</option>
+          </select>
+          <input name="minutes" type="number" inputmode="numeric" min="1" max="600" placeholder="分" required>
+          <button class="primary">記録</button>
+        </form>
+      </div>
+    </div>
+
+    <div id="study" hidden>
+      <div class="study-top">
+        <button class="ghost" id="quit-btn">← やめる</button>
+        <div class="progress"><div id="progress-bar"></div></div>
+        <span class="muted small" id="progress-text"></span>
+      </div>
+      <div class="muted small center" id="session-title"></div>
+      <div class="flash" id="flash">
+        <div class="flash-head">
+          <span class="chip" id="f-book"></span>
+          <span class="chip ghost-chip" id="f-kind"></span>
+          <span class="flash-num" id="f-num"></span>
+        </div>
+        <div class="flash-prompt muted small" id="f-prompt"></div>
+        <div class="flash-word" id="f-word"></div>
+        <div class="flash-sub muted" id="f-sub"></div>
+        <div class="flash-answer" id="f-answer" hidden>
+          <div class="f-meaning" id="f-meaning"></div>
+          <div class="f-example" id="f-example"></div>
+          <div class="f-example-ja muted" id="f-example-ja"></div>
+          <div class="f-note" id="f-note"></div>
+        </div>
+        <div class="heard" id="heard" hidden></div>
+        <div class="flash-hint muted" id="f-hint"></div>
+        <div class="flash-tools">
+          <button class="ghost" id="speak-btn" hidden>🔊 読み上げ</button>
+          <button class="ghost" id="slow-btn" hidden>🐢 ゆっくり</button>
+          <button class="ghost" id="mic-btn" hidden>🎤 言ってみる</button>
+          <button class="ghost" id="edit-btn">✎ 中身</button>
+        </div>
+      </div>
+      <div class="study-actions">
+        <button class="primary big" id="reveal-btn">答えを見る</button>
+        <div class="rate" id="rate" hidden>
+          <button data-r="0" class="r-again">×<small>忘れた</small></button>
+          <button data-r="1" class="r-hard">△<small>あやしい</small></button>
+          <button data-r="2" class="r-good">〇<small>できた</small></button>
+          <button data-r="3" class="r-known" id="known-btn">✓<small>知ってる</small></button>
+        </div>
+        <div class="center"><button class="ghost small" id="undo-btn">↶ ひとつ戻す</button></div>
+      </div>
+    </div>
+
+    <div id="done" class="card center" hidden>
+      <h2 id="done-title">おつかれさまでした</h2>
+      <p class="muted" id="done-text"></p>
+      <button class="primary" id="done-back">今日の画面へ</button>
+    </div>
+  </section>
+
+  <!-- 計画 -->
+  <section id="tab-plan" class="tab" hidden>
+    <header class="top"><h1>計画</h1><div class="countdown" id="plan-count"></div></header>
+    <div class="card"><h2>入社までの4つの期間</h2><div id="phase-list"></div></div>
+    <div class="card"><h2>週ごとの勉強時間（目標 420分＝1日60分）</h2><div id="week-chart"></div><div class="small muted" id="week-text"></div></div>
+    <div class="card"><h2>スコア</h2><div id="score-chart"></div><div class="small muted" id="score-text"></div></div>
+    <div class="card"><h2>単語帳の進み具合</h2><div id="deck-progress"></div></div>
+    <div class="card"><h2>進め方のメモ</h2><ul id="plan-notes" class="notes"></ul></div>
+  </section>
+
+  <!-- 単語帳 -->
+  <section id="tab-books" class="tab" hidden>
+    <header class="top"><h1>単語帳</h1></header>
+    <div class="seg" id="book-seg"></div>
+    <div class="card">
+      <div class="row-between"><h2 id="deck-title"></h2><span class="small muted" id="deck-stat"></span></div>
+      <div class="row-form">
+        <button class="primary" id="deck-study">この単語帳で学習（復習＋新しく10）</button>
+      </div>
+    </div>
+    <div class="legend small muted">
+      <span><i class="lg s-none"></i>まだ</span><span><i class="lg s-learn"></i>覚え中</span>
+      <span><i class="lg s-master"></i>定着</span><span><i class="lg s-hard"></i>苦手</span>
+    </div>
+    <div class="row-form pager" id="pager">
+      <button class="ghost" id="page-prev">‹ 前</button>
+      <select id="page-select"></select>
+      <button class="ghost" id="page-next">次 ›</button>
+    </div>
+    <div class="grid-nums" id="num-grid"></div>
+    <div class="item-list" id="item-list"></div>
+
+    <div class="card" id="import-card">
+      <h2>中身を取り込む（CSV）</h2>
+      <p class="muted small">1行目は見出し：<code>num,word,meaning,example,example_ja,note</code>（num 以外は省略可）。</p>
+      <textarea id="csv-text" rows="4" placeholder="num,word,meaning&#10;1,example,例"></textarea>
+      <div class="row-form">
+        <input type="file" id="csv-file" accept=".csv,text/csv">
+        <label class="small"><input type="checkbox" id="csv-overwrite"> 既存を上書き</label>
+      </div>
+      <div class="row-form">
+        <button class="primary" id="csv-import">取り込む</button>
+        <button class="ghost" id="csv-export">書き出す（CSV）</button>
+      </div>
+      <div class="small" id="csv-result"></div>
+    </div>
+  </section>
+
+  <!-- 辞書 -->
+  <section id="tab-dict" class="tab" hidden>
+    <header class="top"><h1>辞書</h1></header>
+    <form id="dict-form" class="row-form">
+      <input id="dict-q" type="search" placeholder="英単語、または日本語で" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button class="primary">引く</button>
+    </form>
+    <div class="muted small">英和辞書（約4.5万語）。日本語で引くと、訳にその言葉を含む英語を探します。気になった単語は「＋自分の単語帳」で毎日の単語に入ります。</div>
+    <div id="dict-decks"></div>
+    <div id="dict-results"></div>
+  </section>
+
+  <!-- 記録 -->
+  <section id="tab-stats" class="tab" hidden>
+    <header class="top"><h1>記録</h1><div class="streak" id="streak"></div></header>
+    <div class="card"><h2>この30日</h2><div id="chart"></div><div class="muted small">棒＝答えた数、点＝勉強した分</div></div>
+    <div class="card">
+      <h2>模試・テストの結果を入れる</h2>
+      <form id="test-form">
+        <div class="row-form">
+          <input type="date" name="date" required>
+          <input name="label" placeholder="名前（例：公式問題集 模試1）">
+        </div>
+        <div class="row-form">
+          <input name="listening" type="number" inputmode="numeric" placeholder="L スコア" min="0" max="495">
+          <input name="reading" type="number" inputmode="numeric" placeholder="R スコア" min="0" max="495">
+        </div>
+        <p class="muted small">Part ごとの正解数（わかる Part だけでよい）</p>
+        <div class="parts-in" id="parts-in"></div>
+        <button class="primary">保存</button>
+      </form>
+    </div>
+    <div class="card" id="acc-card" hidden><h2>Part ごとの正答率（直近2回）</h2><div id="acc-bars"></div></div>
+    <div id="test-list"></div>
+    <div class="card" id="hard-card" hidden><h2>何度も忘れている項目</h2><div id="hard-list" class="hard-list"></div></div>
+    <div class="card">
+      <h2>同期</h2>
+      <div class="small muted">記録はこの端末に保存し、Google（Saba Deck の Apps Script）に送ります。ほかの端末で開いても同じ記録の続きができます。</div>
+      <div class="row-form"><span class="small" id="sync-status"></span></div>
+      <div class="row-form">
+        <button class="ghost" id="sync-now">今すぐ同期</button>
+        <button class="ghost" id="refetch">データの更新を確かめる</button>
+      </div>
+      <div id="qr-wrap" hidden>
+        <h2>iPhone に入れる</h2>
+        <div class="small muted">iPhone のカメラで読み取り、Safari で開いて、共有 →「ホーム画面に追加」。このコードには合言葉が入っています。人に見せないでください。</div>
+        <div id="qr"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>設定</h2>
+      <form id="settings-form" class="settings">
+        <label>受験日<input type="date" name="test_date"></label>
+        <label>今のスコア<input type="number" name="current_score" inputmode="numeric" min="10" max="990"></label>
+        <label>目標スコア<input type="number" name="target_score" inputmode="numeric" min="10" max="990"></label>
+        <label>（予備）1日の分<input type="number" name="daily_minutes" inputmode="numeric" min="5" max="600"></label>
+        <button class="primary">保存</button>
+      </form>
+      <div class="muted small" id="version"></div>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button data-tab="today" class="on"><span>●</span>今日</button>
+  <button data-tab="plan"><span>◷</span>計画</button>
+  <button data-tab="books"><span>▦</span>単語帳</button>
+  <button data-tab="dict"><span>⌕</span>辞書</button>
+  <button data-tab="stats"><span>▮</span>記録</button>
+</nav>
+
+<div class="sheet-bg" id="sheet" hidden>
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="sheet-title"></h2>
+      <button class="ghost" id="sheet-close">閉じる</button>
+    </div>
+    <div class="muted small" id="sheet-state"></div>
+    <form id="content-form" class="content-form">
+      <label><span id="lbl-word">単語・フレーズ</span><input name="word"></label>
+      <label>発音記号・品詞<input name="sub"></label>
+      <label id="row-meaning"><span id="lbl-meaning">意味</span><input name="meaning"></label>
+      <label>例文<textarea name="example" rows="2"></textarea></label>
+      <label>例文の訳<textarea name="example_ja" rows="2"></textarea></label>
+      <label><span id="lbl-note">メモ</span><textarea name="note" rows="4"></textarea></label>
+      <button class="primary">保存</button>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<script src="engine.js?v=2026-12-02_1223"></script>
+<script src="store.js?v=2026-12-02_1223"></script>
+<script src="vendor/qrcode.min.js"></script>
+<script src="app.js?v=2026-12-02_1223"></script>
+</body>
+</html>
