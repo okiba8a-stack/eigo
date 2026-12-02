@@ -2,7 +2,7 @@
 // 英語学習アプリ（スマホ版）の画面。計算は engine.js が端末の中で行い、記録は store.js が Google に送る。
 // パソコン版と同じ /api/* の道順で engine を呼ぶので、画面の作りはパソコン版と同じ。
 
-var VERSION = "2026-12-02 13:37";  // release.py が書き換える
+var VERSION = "2026-12-02 13:41";  // release.py が書き換える
 
 const PART_SIZES = { 1: 6, 2: 25, 3: 39, 4: 30, 5: 30, 6: 16, 7: 54 };
 const PART_TIPS = {
@@ -291,7 +291,7 @@ function showCard() {
   $("rate").classList.toggle("three", !!it.card);
   // 英語が表に出るカードは、出たときに自動で読み上げる（英作文は答えを見たときに読む）。
   // 画面が切り替わった直後は出だしが欠けやすいので、少しだけ待つ
-  if (canSpeak && kind !== "speak") speak(f.english, 0.9, 250);
+  if (canSpeak && kind !== "speak") speak(f.english, 0.9, SPEAK_DELAY.show);
   $("undo-btn").disabled = sessionDone === 0;
   const done = Math.min(sessionDone, sessionTotal);
   $("progress-bar").style.width = (sessionTotal ? (done / sessionTotal) * 100 : 0) + "%";
@@ -309,7 +309,7 @@ function reveal() {
     $("speak-btn").hidden = false;
     $("slow-btn").hidden = false;
     // 英作文は答えを見たら自動で読み上げる（真似して言う）
-    if ((it.deck_kind || deckInfo(it.book).kind) === "speak") speak(f.english, 0.9, 150);
+    if ((it.deck_kind || deckInfo(it.book).kind) === "speak") speak(f.english, 0.9, SPEAK_DELAY.answer);
   }
 }
 
@@ -337,7 +337,7 @@ function choose(i) {
   $("known2-btn").hidden = !ok || !!it.card;  // 初めての語で正解したときだけ
   // 例文があれば例文を、なければ単語をもう一度読み上げる
   const f = cardFace(it);
-  if ("speechSynthesis" in window) speak(f.example || f.english, 0.9, 150);
+  if ("speechSynthesis" in window) speak(f.example || f.english, 0.9, SPEAK_DELAY.answer);
 }
 
 async function rate(r, fromChoice) {
@@ -427,6 +427,8 @@ function backHome() {
 // iPhone の読み上げは、止めた直後に読む・起動したてで読む・声が決まっていないと、出だしが欠けやすい。
 // そこで ①読んでいるときだけ止め、止めたら少し待つ ②学習を始めたときに無音で起動しておく ③声を決めておく。
 const VOICE_KEY = "eigo.voice";
+// 読み上げまでの待ち時間（ミリ秒）。出だしが欠けないよう、少しあけてから読む（2026-12-02 本人の希望で +0.3秒）
+const SPEAK_DELAY = { show: 550, answer: 450, button: 300 };
 let ttsVoice = null;
 let ttsWarm = false;
 let ttsTimer = null;
@@ -489,7 +491,7 @@ function speakCurrent(slow) {
   const kind = it.deck_kind || deckInfo(it.book).kind;
   // 押すたびに同じ音声をもう一度流す。答えたあとは、単語と例文を続けて読む
   const text = kind !== "speak" && revealed && f.example ? `${f.english}. ${f.example}` : f.english;
-  speak(text, slow ? 0.6 : 0.9);
+  speak(text, slow ? 0.6 : 0.9, SPEAK_DELAY.button);
 }
 
 // 言ってみる：音声認識（使える端末だけ）。答えとどれだけ合っているかを出す
