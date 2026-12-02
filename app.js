@@ -2,7 +2,7 @@
 // 英語学習アプリ（スマホ版）の画面。計算は engine.js が端末の中で行い、記録は store.js が Google に送る。
 // パソコン版と同じ /api/* の道順で engine を呼ぶので、画面の作りはパソコン版と同じ。
 
-var VERSION = "2026-12-02 13:32";  // release.py が書き換える
+var VERSION = "2026-12-02 13:37";  // release.py が書き換える
 
 const PART_SIZES = { 1: 6, 2: 25, 3: 39, 4: 30, 5: 30, 6: 16, 7: 54 };
 const PART_TIPS = {
@@ -195,6 +195,7 @@ function startSession(items, taskId, title) {
   sessionDone = 0;
   retried = new Set();
   session = { taskId, title, start: Date.now(), acc: 0 };
+  warmUpSpeech();  // ボタンを押したこの瞬間に、読み上げを起動しておく
   $("session-title").textContent = title || "";
   $("today-home").hidden = true;
   $("done").hidden = true;
@@ -288,8 +289,9 @@ function showCard() {
   $("rate").hidden = f.hasContent || !!choice;
   $("known-btn").hidden = !!it.card;
   $("rate").classList.toggle("three", !!it.card);
-  // 英語が表に出るカードは、出たときに自動で読み上げる（英作文は答えを見たときに読む）
-  if (canSpeak && kind !== "speak") speak(f.english, 0.95);
+  // 英語が表に出るカードは、出たときに自動で読み上げる（英作文は答えを見たときに読む）。
+  // 画面が切り替わった直後は出だしが欠けやすいので、少しだけ待つ
+  if (canSpeak && kind !== "speak") speak(f.english, 0.9, 250);
   $("undo-btn").disabled = sessionDone === 0;
   const done = Math.min(sessionDone, sessionTotal);
   $("progress-bar").style.width = (sessionTotal ? (done / sessionTotal) * 100 : 0) + "%";
@@ -307,7 +309,7 @@ function reveal() {
     $("speak-btn").hidden = false;
     $("slow-btn").hidden = false;
     // 英作文は答えを見たら自動で読み上げる（真似して言う）
-    if ((it.deck_kind || deckInfo(it.book).kind) === "speak") speak(f.english, 0.95);
+    if ((it.deck_kind || deckInfo(it.book).kind) === "speak") speak(f.english, 0.9, 150);
   }
 }
 
@@ -335,7 +337,7 @@ function choose(i) {
   $("known2-btn").hidden = !ok || !!it.card;  // 初めての語で正解したときだけ
   // 例文があれば例文を、なければ単語をもう一度読み上げる
   const f = cardFace(it);
-  if ("speechSynthesis" in window) speak(f.example || f.english, 0.95);
+  if ("speechSynthesis" in window) speak(f.example || f.english, 0.9, 150);
 }
 
 async function rate(r, fromChoice) {
@@ -421,13 +423,62 @@ function backHome() {
   loadToday().catch(() => {});
 }
 
-function speak(text, rateV) {
-  if (!text || !("speechSynthesis" in window)) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
+// ---------- 読み上げ ----------
+// iPhone の読み上げは、止めた直後に読む・起動したてで読む・声が決まっていないと、出だしが欠けやすい。
+// そこで ①読んでいるときだけ止め、止めたら少し待つ ②学習を始めたときに無音で起動しておく ③声を決めておく。
+const VOICE_KEY = "eigo.voice";
+let ttsVoice = null;
+let ttsWarm = false;
+let ttsTimer = null;
+
+function englishVoices() {
+  if (!("speechSynthesis" in window)) return [];
+  return speechSynthesis.getVoices().filter((v) => /^en[-_]US/i.test(v.lang));
+}
+function pickVoice() {
+  const vs = englishVoices();
+  let saved = null;
+  try { saved = localStorage.getItem(VOICE_KEY); } catch (e) { saved = null; }
+  ttsVoice = vs.find((v) => v.voiceURI === saved) ||
+    vs.find((v) => v.localService && /enhanced|premium|拡張|高品質/i.test(v.name)) ||
+    vs.find((v) => v.localService && /Samantha|Ava|Allison|Susan|Zoe|Evan|Nathan|Tom/i.test(v.name)) ||
+    vs.find((v) => v.localService) || vs[0] || null;
+  renderVoiceSelect();
+}
+function renderVoiceSelect() {
+  const sel = $("voice-select");
+  if (!sel) return;
+  const vs = englishVoices();
+  sel.innerHTML = vs.length ? vs.map((v) => `<option value="${esc(v.voiceURI)}"${ttsVoice && v.voiceURI === ttsVoice.voiceURI ? " selected" : ""}>${esc(v.name)}${v.localService ? "" : "（ネット）"}</option>`).join("")
+    : `<option>（英語の声が見つかりません）</option>`;
+}
+// 学習を始めたとき（ボタンを押した瞬間）に呼ぶ：無音で読み上げを起動しておく
+function warmUpSpeech() {
+  if (ttsWarm || !("speechSynthesis" in window)) return;
+  ttsWarm = true;
+  const u = new SpeechSynthesisUtterance(" ");
+  u.volume = 0;
   u.lang = "en-US";
-  u.rate = rateV || 0.95;
+  if (ttsVoice) u.voice = ttsVoice;
   speechSynthesis.speak(u);
+}
+function speak(text, rateV, delay) {
+  if (!text || !("speechSynthesis" in window)) return;
+  clearTimeout(ttsTimer);
+  const busyNow = speechSynthesis.speaking || speechSynthesis.pending;
+  if (busyNow) speechSynthesis.cancel();
+  const go = () => {
+    const u = new SpeechSynthesisUtterance(text);
+    if (ttsVoice) { u.voice = ttsVoice; u.lang = ttsVoice.lang; } else u.lang = "en-US";
+    u.rate = rateV || 0.9;
+    speechSynthesis.speak(u);
+  };
+  const wait = Math.max(delay || 0, busyNow ? 180 : 0);
+  if (wait) ttsTimer = setTimeout(go, wait); else go();
+}
+if ("speechSynthesis" in window) {
+  pickVoice();
+  speechSynthesis.addEventListener ? speechSynthesis.addEventListener("voiceschanged", pickVoice) : (speechSynthesis.onvoiceschanged = pickVoice);
 }
 
 function speakCurrent(slow) {
@@ -438,7 +489,7 @@ function speakCurrent(slow) {
   const kind = it.deck_kind || deckInfo(it.book).kind;
   // 押すたびに同じ音声をもう一度流す。答えたあとは、単語と例文を続けて読む
   const text = kind !== "speak" && revealed && f.example ? `${f.english}. ${f.example}` : f.english;
-  speak(text, slow ? 0.6 : 0.95);
+  speak(text, slow ? 0.6 : 0.9);
 }
 
 // 言ってみる：音声認識（使える端末だけ）。答えとどれだけ合っているかを出す
@@ -816,6 +867,7 @@ function bind() {
     const go = e.target.closest(".task-go");
     if (go) {
       // ほかの端末で答えた分が混ざらないよう、始める前に読み直す
+      warmUpSpeech();  // 読み直しを待つ前の、押した瞬間に読み上げを起動する（iPhone は押した瞬間でないと起動できない）
       const id = todayData.tasks[Number(go.dataset.i)].id;
       go.disabled = true;
       try {
@@ -899,7 +951,13 @@ function bind() {
   };
   $("num-grid").addEventListener("click", openFromList);
   $("item-list").addEventListener("click", openFromList);
-  $("deck-study").addEventListener("click", () => studyDeck().catch(() => {}));
+  $("deck-study").addEventListener("click", () => { warmUpSpeech(); studyDeck().catch(() => {}); });
+  $("voice-select").addEventListener("change", () => {
+    try { localStorage.setItem(VOICE_KEY, $("voice-select").value); } catch (e) { /* 保存できなくても今回は使う */ }
+    pickVoice();
+    speak("Please send the product catalog to all prospective clients by Friday.");
+  });
+  $("voice-test").addEventListener("click", () => speak("Please send the product catalog to all prospective clients by Friday."));
   $("csv-file").addEventListener("change", async (e) => {
     const file = e.target.files[0];
     if (file) $("csv-text").value = await file.text();

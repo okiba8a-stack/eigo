@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=2026-12-02_1332">
+<link rel="stylesheet" href="style.css?v=2026-12-02_1337">
 <title>英語学習</title>
 </head>
 <body>
@@ -212,6 +212,14 @@
       </div>
     </div>
     <div class="card">
+      <h2>読み上げの声</h2>
+      <div class="row-form">
+        <select id="voice-select"></select>
+        <button class="ghost" id="voice-test">🔊 試しに聞く</button>
+      </div>
+      <div class="small muted">聞き取りにくいときは、ほかの声にしてみてください。iPhone の「設定 → アクセシビリティ → 読み上げコンテンツ → 声 → 英語」で高品質の声を追加すると、ここに出ることがあります。</div>
+    </div>
+    <div class="card">
       <h2>設定</h2>
       <form id="settings-form" class="settings">
         <label>受験日<input type="date" name="test_date"></label>
@@ -253,9 +261,9 @@
 </div>
 
 <div class="toast" id="toast" hidden></div>
-<script src="engine.js?v=2026-12-02_1332"></script>
-<script src="store.js?v=2026-12-02_1332"></script>
+<script src="engine.js?v=2026-12-02_1337"></script>
+<script src="store.js?v=2026-12-02_1337"></script>
 <script src="vendor/qrcode.min.js"></script>
-<script src="app.js?v=2026-12-02_1332"></script>
+<script src="app.js?v=2026-12-02_1337"></script>
 </body>
 </html>
