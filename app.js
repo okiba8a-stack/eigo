@@ -2,7 +2,7 @@
 // 英語学習アプリ（スマホ版）の画面。計算は engine.js が端末の中で行い、記録は store.js が Google に送る。
 // パソコン版と同じ /api/* の道順で engine を呼ぶので、画面の作りはパソコン版と同じ。
 
-var VERSION = "2026-12-02 12:23";  // release.py が書き換える
+var VERSION = "2026-12-02 13:32";  // release.py が書き換える
 
 const PART_SIZES = { 1: 6, 2: 25, 3: 39, 4: 30, 5: 30, 6: 16, 7: 54 };
 const PART_TIPS = {
@@ -78,6 +78,7 @@ let syncing = false;
 let lastSync = null;
 let syncError = "";
 let pendingData = null;  // 学習中に届いた新しいデータ（学習が終わったら入れ替える）
+let choice = null;       // 4択の状態 { opts, answered, rating }
 
 async function api(path, body) {
   if (!engine) throw new Error("まだ準備中です");
@@ -264,15 +265,31 @@ function showCard() {
   $("f-answer").hidden = true;
   $("heard").hidden = true;
   $("f-hint").textContent = f.hasContent ? "" : "本を見て、覚えていたかどうかで選んでください。";
+  const kind = it.deck_kind || info.kind;
   const canSpeak = "speechSynthesis" in window && !!f.english;
-  $("speak-btn").hidden = !canSpeak || (it.deck_kind === "speak");  // 英作文は答えを見てから
-  $("slow-btn").hidden = true;
+  $("speak-btn").hidden = !canSpeak || kind === "speak";  // 英作文は答えを見てから
+  $("slow-btn").hidden = !canSpeak || kind === "speak";
   $("mic-btn").hidden = !(CAN_MIC && f.english);
   $("mic-btn").textContent = "🎤 言ってみる";
-  $("reveal-btn").hidden = !f.hasContent;
-  $("rate").hidden = f.hasContent;
+  $("after").hidden = true;
+  // 単語・熟語は4択。選択肢が作れないとき（意味がない・語が少なすぎる）は、今までどおり答えを見る形
+  choice = null;
+  if ((kind === "word" || kind === "phrase" || kind === "number") && f.hasContent && engine) {
+    const opts = engine.choices(it.book, it.num);
+    if (opts && opts.length >= 3) choice = { opts, answered: false, rating: null };
+  }
+  $("choices").hidden = !choice;
+  if (choice) {
+    $("choices").innerHTML = choice.opts.map((o, i) =>
+      `<button class="choice" data-i="${i}"><span class="choice-n">${i + 1}</span>${esc(o.text)}</button>`).join("") +
+      `<button class="choice dunno" data-i="-1">わからない</button>`;
+  }
+  $("reveal-btn").hidden = !f.hasContent || !!choice;
+  $("rate").hidden = f.hasContent || !!choice;
   $("known-btn").hidden = !!it.card;
   $("rate").classList.toggle("three", !!it.card);
+  // 英語が表に出るカードは、出たときに自動で読み上げる（英作文は答えを見たときに読む）
+  if (canSpeak && kind !== "speak") speak(f.english, 0.95);
   $("undo-btn").disabled = sessionDone === 0;
   const done = Math.min(sessionDone, sessionTotal);
   $("progress-bar").style.width = (sessionTotal ? (done / sessionTotal) * 100 : 0) + "%";
@@ -294,8 +311,35 @@ function reveal() {
   }
 }
 
-async function rate(r) {
-  if (busy || idx >= queue.length || $("rate").hidden) return;
+// 4択で選んだ：正解・不正解を見せ、解説を開いて例文を読み上げる。評価は「次へ」で送る
+function choose(i) {
+  if (!choice || choice.answered || busy) return;
+  const it = queue[idx];
+  const picked = i >= 0 ? choice.opts[i] : null;
+  const ok = !!(picked && picked.correct);
+  choice.answered = true;
+  choice.rating = ok ? 2 : 0;
+  $("choices").querySelectorAll(".choice").forEach((b) => {
+    const j = Number(b.dataset.i);
+    b.disabled = true;
+    if (j >= 0 && choice.opts[j].correct) b.classList.add("ok");
+    else if (j === i && j >= 0) b.classList.add("ng");
+    else b.hidden = true;  // 正解と選んだもの以外はたたみ、解説が画面に入るようにする
+  });
+  $("f-answer").hidden = false;
+  requestAnimationFrame(() => $("flash").scrollIntoView({ block: "start", behavior: "smooth" }));
+  $("after").hidden = false;
+  $("after-msg").textContent = ok ? "正解" : (i >= 0 ? "ちがいます" : "答え");
+  $("after-msg").className = "after-msg " + (ok ? "ok" : "ng");
+  $("hard-btn").hidden = !ok;
+  $("known2-btn").hidden = !ok || !!it.card;  // 初めての語で正解したときだけ
+  // 例文があれば例文を、なければ単語をもう一度読み上げる
+  const f = cardFace(it);
+  if ("speechSynthesis" in window) speak(f.example || f.english, 0.95);
+}
+
+async function rate(r, fromChoice) {
+  if (busy || idx >= queue.length || ($("rate").hidden && !fromChoice)) return;
   const it = queue[idx];
   if (r === 3 && it.card) return;
   busy = true;
@@ -392,7 +436,7 @@ function speakCurrent(slow) {
   const f = cardFace(it);
   const revealed = !$("f-answer").hidden;
   const kind = it.deck_kind || deckInfo(it.book).kind;
-  // 単語は答えを見たあとなら例文も読む
+  // 押すたびに同じ音声をもう一度流す。答えたあとは、単語と例文を続けて読む
   const text = kind !== "speak" && revealed && f.example ? `${f.english}. ${f.example}` : f.english;
   speak(text, slow ? 0.6 : 0.95);
 }
@@ -808,6 +852,14 @@ function bind() {
   $("reveal-btn").addEventListener("click", reveal);
   $("flash").addEventListener("click", (e) => { if (!e.target.closest("button")) reveal(); });
   for (const b of $("rate").querySelectorAll("button")) b.addEventListener("click", () => rate(Number(b.dataset.r)));
+  // 4択
+  $("choices").addEventListener("click", (e) => {
+    const b = e.target.closest(".choice");
+    if (b) choose(Number(b.dataset.i));
+  });
+  $("next-btn").addEventListener("click", () => { if (choice && choice.answered) rate(choice.rating, true); });
+  $("hard-btn").addEventListener("click", () => { if (choice && choice.answered) rate(1, true); });
+  $("known2-btn").addEventListener("click", () => { if (choice && choice.answered) rate(3, true); });
   $("undo-btn").addEventListener("click", undo);
   $("speak-btn").addEventListener("click", () => speakCurrent(false));
   $("slow-btn").addEventListener("click", () => speakCurrent(true));
@@ -914,6 +966,15 @@ function bind() {
   // パソコンのキー操作：スペース＝答え、1〜4＝評価、Z＝戻す、S＝読み上げ
   document.addEventListener("keydown", (e) => {
     if ($("tab-today").hidden || $("study").hidden || !$("sheet").hidden || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (choice) {
+      // 4択：1〜4＝選ぶ、0＝わからない、スペース・Enter＝次へ
+      if (!choice.answered && ["1", "2", "3", "4"].includes(e.key)) choose(Number(e.key) - 1);
+      else if (!choice.answered && e.key === "0") choose(-1);
+      else if (choice.answered && (e.key === " " || e.key === "Enter")) { e.preventDefault(); rate(choice.rating, true); }
+      else if (e.key === "z" || e.key === "Z") undo();
+      else if (e.key === "s" || e.key === "S") speakCurrent(false);
+      return;
+    }
     if (e.key === " ") { e.preventDefault(); reveal(); }
     else if (["1", "2", "3", "4"].includes(e.key)) rate(Number(e.key) - 1);
     else if (e.key === "z" || e.key === "Z") undo();

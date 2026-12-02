@@ -241,3 +241,19 @@ body.studying .study-actions > * { max-width: 688px; margin-left: auto; margin-r
 #qr { margin-top: 8px; }
 #qr svg, #qr img { width: 200px; height: 200px; background: #fff; padding: 8px; border-radius: 8px; }
 .banner { font-size: .85rem; }
+
+/* 4択 */
+.choices { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.choice { text-align: left; padding: 12px 12px; font-size: 1rem; line-height: 1.4; display: flex; gap: 10px; align-items: flex-start;
+  border: 1.5px solid var(--line); background: var(--bg); }
+.choice-n { flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--soft); color: var(--sub);
+  font-size: .8rem; display: inline-flex; align-items: center; justify-content: center; margin-top: 1px; }
+.choice.dunno { justify-content: center; color: var(--sub); font-size: .9rem; padding: 8px; }
+.choice.ok { border-color: var(--good); background: color-mix(in srgb, var(--good) 14%, var(--bg)); font-weight: 600; }
+.choice.ng { border-color: var(--again); background: color-mix(in srgb, var(--again) 12%, var(--bg)); }
+.choice:disabled { opacity: 1; color: var(--ink); }
+.after { display: flex; flex-direction: column; gap: 6px; }
+.after-msg { text-align: center; font-weight: 700; font-size: 1.05rem; }
+.after-msg.ok { color: var(--good); } .after-msg.ng { color: var(--again); }
+.after-sub { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.after-sub button { font-size: .8rem; padding: 5px 10px; }

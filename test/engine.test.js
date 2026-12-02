@@ -129,6 +129,22 @@ test("時計が戻っても、時刻は前より後になり、長さが伸び�
   assert.strictEqual(ts[ts.length - 1], "2099-01-01T00:00:00.000#0012");
 });
 
+test("4択：正解1つ＋ほか3つ、重ならない。自分の単語帳は TOEIC 単語からも選ぶ", () => {
+  const e = mk();
+  for (let k = 0; k < 20; k++) {
+    const o = e.choices("tv", 5);
+    assert.strictEqual(o.length, 4);
+    assert.strictEqual(o.filter((x) => x.correct).length, 1);
+    assert.strictEqual(o.find((x) => x.correct).text, "意味5");
+    assert.strictEqual(new Set(o.map((x) => x.text)).size, 4);
+  }
+  e.apiMyAdd({ word: "solo", meaning: "ひとり《口語》 / 単独 / 独唱" });
+  const o = e.choices("my", 1);
+  assert.strictEqual(o.length, 4);
+  assert.strictEqual(o.find((x) => x.correct).text, "ひとり / 単独");  // 注を外して2つまで
+  assert.strictEqual(e.choices("kinfre", 1), null);  // 中身がない
+});
+
 test("Python と同じ丸め", () => {
   assert.strictEqual(E.pyRound(2.5), 2);
   assert.strictEqual(E.pyRound(3.5), 4);

@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=2026-12-02_1223">
+<link rel="stylesheet" href="style.css?v=2026-12-02_1332">
 <title>英語学習</title>
 </head>
 <body>
@@ -71,6 +71,7 @@
         <div class="flash-prompt muted small" id="f-prompt"></div>
         <div class="flash-word" id="f-word"></div>
         <div class="flash-sub muted" id="f-sub"></div>
+        <div class="choices" id="choices" hidden></div>
         <div class="flash-answer" id="f-answer" hidden>
           <div class="f-meaning" id="f-meaning"></div>
           <div class="f-example" id="f-example"></div>
@@ -87,6 +88,14 @@
         </div>
       </div>
       <div class="study-actions">
+        <div class="after" id="after" hidden>
+          <div class="after-msg" id="after-msg"></div>
+          <button class="primary big" id="next-btn">次へ</button>
+          <div class="after-sub">
+            <button class="ghost small" id="hard-btn">△ 自信がなかった</button>
+            <button class="ghost small" id="known2-btn">✓ 知ってる（当分出さない）</button>
+          </div>
+        </div>
         <button class="primary big" id="reveal-btn">答えを見る</button>
         <div class="rate" id="rate" hidden>
           <button data-r="0" class="r-again">×<small>忘れた</small></button>
@@ -244,9 +253,9 @@
 </div>
 
 <div class="toast" id="toast" hidden></div>
-<script src="engine.js?v=2026-12-02_1223"></script>
-<script src="store.js?v=2026-12-02_1223"></script>
+<script src="engine.js?v=2026-12-02_1332"></script>
+<script src="store.js?v=2026-12-02_1332"></script>
 <script src="vendor/qrcode.min.js"></script>
-<script src="app.js?v=2026-12-02_1223"></script>
+<script src="app.js?v=2026-12-02_1332"></script>
 </body>
 </html>

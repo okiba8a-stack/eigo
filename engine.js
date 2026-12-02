@@ -276,6 +276,38 @@
       }
       return s;
     }
+    /* 4択の選択肢：正しい意味と、同じデッキのほかの語の意味3つ（品詞がわかれば同じ品詞から）。
+       並びは毎回混ぜる。意味がない項目は null。 */
+    choices(book, num, n = 3, rnd = Math.random) {
+      const right = this.content(book, num);
+      if (!right || !right.meaning) return null;
+      const pos = (s) => (String(s || "").trim().split(/\s+/)[0] || "").replace(/\/.*$/, "");
+      const myPos = /^[a-z]+\.$/.test(pos(right.sub)) ? pos(right.sub) : "";
+      const rightText = shortMeaning(right.meaning);
+      const seen = new Set([rightText]);
+      const wrong = [];
+      // 自分の単語帳など、語が少ないデッキは TOEIC 単語からも選ぶ
+      const pools = [book];
+      if ((this.decks[book] || {}).count < 30 && book !== "tv") pools.push("tv");
+      for (let tries = 0; tries < 300 && wrong.length < n; tries++) {
+        const d = pools[tries % pools.length];
+        const cnt = (this.decks[d] || {}).count || 0;
+        if (!cnt) continue;
+        const k = 1 + Math.floor(rnd() * cnt);
+        if (d === book && k === num) continue;
+        const c = this.content(d, k);
+        if (!c || !c.meaning) continue;
+        if (myPos && tries < 150 && pos(c.sub) !== myPos) continue;  // はじめは同じ品詞から探す
+        const t = shortMeaning(c.meaning);
+        if (!t || seen.has(t)) continue;
+        seen.add(t);
+        wrong.push(t);
+      }
+      const opts = [{ text: rightText, correct: true }, ...wrong.map((t) => ({ text: t, correct: false }))];
+      for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
+      return opts;
+    }
+
     itemView(book, num) {
       const c = this.cards[book].get(num) || null;
       return { book, num, card: c ? { ...c } : null, content: this.content(book, num), mastered: isMastered(c) };
@@ -751,6 +783,12 @@
     }
   }
 
+  // 選択肢に出す短い意味：辞書の注（《》）を外し、最初の2つまで・40字まで
+  function shortMeaning(m) {
+    const s = String(m || "").replace(/《[^》]*》/g, "").replace(/\s+/g, " ").trim();
+    const parts = s.split(/\s*[\/／]\s*/).filter(Boolean).slice(0, 2).join(" / ");
+    return parts.length > 40 ? parts.slice(0, 39) + "…" : parts;
+  }
   function safeJson(s) { try { return JSON.parse(s); } catch (e) { return {}; } }
   function cleanFields(f) { const o = {}; FIELDS.forEach((k) => { o[k] = String(f[k] || ""); }); return o; }
   function csvCell(v) { v = String(v ?? ""); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
@@ -778,7 +816,7 @@
   }
 
   const api = { Engine, ApiError, schedule, buildMenu, newQuota, partAccuracy, weakParts, streak, isoAdd, daysBetween,
-                pyRound, parseCsv, localIsoToday, newId, isMastered };
+                pyRound, parseCsv, localIsoToday, newId, isMastered, shortMeaning };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.EigoEngine = api;
 })(typeof self !== "undefined" ? self : this);
